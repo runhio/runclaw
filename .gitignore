@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Runtime data
+bun.lock
+
+# IDE
+.vscode/
+.idea/

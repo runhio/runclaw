@@ -1,0 +1,21 @@
+{
+  "name": "runclaw",
+  "description": "RunClaw — a simple AI assistant bot powered by Claude Code",
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun run --watch src/index.ts",
+    "onboard": "bun run src/index.ts onboard"
+  },
+  "dependencies": {
+    "@larksuiteoapi/node-sdk": "^1.59.0",
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "cron-parser": "^5.5.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.3"
+  }
+}
