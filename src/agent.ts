@@ -33,6 +33,10 @@ import { debouncedFlush, logger, Mutex } from './utils.js';
 
 const log = logger('agent');
 
+// These files are symlinked to global copies so edits in any workspace are shared.
+// MEMORY.md is included because long-term memory should be consistent across all conversations.
+const SHARED_FILES = ['IDENTITY.md', 'SOUL.md', 'USER.md', 'MEMORY.md'];
+
 // ── JSONL protocol types (Claude CLI) ────────────────────────
 
 type TextBlock = { type: 'text'; text: string };
@@ -390,11 +394,16 @@ export class ClaudeCodeAgent implements Agent {
     const cwd = join(this.opts.workspacesDir, dirName);
     mkdirSync(cwd, { recursive: true });
 
-    // Copy template files into workspace root (skip if already exist)
+    // Sync shared files as symlinks to global copies (shared across all workspaces)
+    this._syncSharedFiles(cwd);
+
+    // Copy non-personality templates as independent copies per workspace
     const templatesDir = join(import.meta.dir, '..', 'templates');
     if (existsSync(templatesDir)) {
       for (const file of readdirSync(templatesDir)) {
         if (!file.endsWith('.md')) continue;
+        // Personality files are handled by _syncPersonalityFiles
+        if (SHARED_FILES.includes(file)) continue;
         const dest = join(cwd, file);
         if (!existsSync(dest)) {
           writeFileSync(dest, readFileSync(join(templatesDir, file), 'utf-8'));
@@ -428,6 +437,43 @@ export class ClaudeCodeAgent implements Agent {
     }
 
     return parts.join('\n\n');
+  }
+
+  /**
+   * Symlink shared files (IDENTITY.md, SOUL.md, USER.md, MEMORY.md) from
+   * RUNCLAW_HOME into the workspace. Edits in any conversation are immediately
+   * visible everywhere.
+   */
+  private _syncSharedFiles(cwd: string) {
+    const templatesDir = join(import.meta.dir, '..', 'templates');
+
+    for (const file of SHARED_FILES) {
+      const globalPath = join(RUNCLAW_HOME, file);
+      const dest = join(cwd, file);
+
+      // Ensure global copy exists (initialize from template if needed)
+      if (!existsSync(globalPath)) {
+        const tmpl = join(templatesDir, file);
+        if (existsSync(tmpl)) {
+          writeFileSync(globalPath, readFileSync(tmpl, 'utf-8'));
+        } else {
+          continue;
+        }
+      }
+
+      // Create or fix symlink
+      try {
+        const stat = lstatSync(dest);
+        if (stat.isSymbolicLink() && readlinkSync(dest) === globalPath) continue;
+        unlinkSync(dest);
+      } catch {}
+
+      try {
+        symlinkSync(globalPath, dest);
+      } catch (err) {
+        log.warn(`Failed to link ${file}: ${err}`);
+      }
+    }
   }
 
   /** Write .mcp.json to workspace. Always includes the built-in memory server. */

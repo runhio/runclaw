@@ -11,7 +11,7 @@
 import type { Agent, Gateway, InboundMessage, RunResponse } from '../types.js';
 import type { Dispatcher } from '../dispatcher.js';
 import { logger } from '../utils.js';
-import { computeNextRun, getDueTasks, updateTask } from './store.js';
+import { computeNextRun, getDueTasks, removeTask, updateTask } from './store.js';
 
 export { addTask, getTask, loadTasks, removeTask } from './store.js';
 export type { ScheduledTask } from './types.js';
@@ -94,12 +94,7 @@ async function runTask(
     // Update task state after successful execution
     const now = new Date().toISOString();
     if (scheduleType === 'once') {
-      updateTask(taskId, {
-        status: 'completed',
-        lastRun: now,
-        lastResult: responseText.slice(0, 200) || 'Completed',
-        nextRun: null,
-      });
+      removeTask(taskId);
     } else {
       // Recompute next run for cron tasks
       const task = (await import('./store.js')).getTask(taskId);
