@@ -236,6 +236,7 @@ export class ClaudeCodeAgent implements Agent {
   private _pool = new Map<string, ClaudeProcess>();
   private _lastUsed = new Map<string, number>();
   private _sessionIds = new Map<string, string>();
+  private _lastActiveDate = new Map<string, string>();
   private _cleanupTimer: ReturnType<typeof setInterval> | null = null;
 
   private _flushSessions = debouncedFlush(() => {
@@ -364,6 +365,17 @@ export class ClaudeCodeAgent implements Agent {
   }
 
   private async _getOrCreate(conversationId: string): Promise<ClaudeProcess> {
+    // On date change, consolidate the previous day's log
+    const today = new Date().toISOString().slice(0, 10);
+    const prevDate = this._lastActiveDate.get(conversationId);
+    this._lastActiveDate.set(conversationId, today);
+    if (prevDate && prevDate !== today) {
+      const wsDir = this.getWorkspaceDir(conversationId);
+      consolidate(wsDir, this.model, prevDate).catch((err) =>
+        log.warn(`Previous-day consolidation failed: ${err}`),
+      );
+    }
+
     const existing = this._pool.get(conversationId);
     if (existing?.isRunning) {
       this._lastUsed.set(conversationId, Date.now());
