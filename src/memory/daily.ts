@@ -86,9 +86,13 @@ export function appendDailyEntry(
  *
  * Only sends entries added since the last <!-- consolidated --> marker to the LLM.
  * Rebuilds the file with a fresh summary and updates global MEMORY.md if needed.
+ *
+ * @param date — optional YYYY-MM-DD to consolidate a specific day (defaults to today).
  */
-export async function consolidate(workspaceDir: string, model: string): Promise<boolean> {
-  const file = todayFile(workspaceDir);
+export async function consolidate(workspaceDir: string, model: string, date?: string): Promise<boolean> {
+  const file = date
+    ? join(workspaceDir, 'memory', `${date}.md`)
+    : todayFile(workspaceDir);
   let content = '';
   try {
     if (existsSync(file)) content = readFileSync(file, 'utf-8');
@@ -174,3 +178,4 @@ ${currentMemory || '(empty)'}`;
     return false;
   }
 }
+
